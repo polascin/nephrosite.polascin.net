@@ -2,7 +2,7 @@
    GENERATED FILE - do not edit by hand.
    Source: project/tokens.json of the NephroSite Design System artifact
            (https://claude.ai/artifact/D6tcpg8QTPehYS2MrKXMVm),
-           extracted from main@33e117f, synced 2026-10-15.
+           extracted from main@dab35aa, synced 2026-12-08.
    Regenerate with: php tools/build-tokens.php <path-to-tokens.json>  (see DEPLOY.md).
    Loaded before blocks/styles.css.php and files/legal.css, which reference these as var(--name, fallback). */
 
@@ -21,6 +21,7 @@
 	--darksalmon: #e9967a;
 	--gray: #808080;
 	--silver: #c0c0c0;
+	--rule: #d0d7de;
 	--snow: #fffafa;
 	--floralwhite: #fffaf0;
 	--cornsilk: #fff8dc;
