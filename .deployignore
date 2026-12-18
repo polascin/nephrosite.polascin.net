@@ -19,3 +19,4 @@ tools
 .trunk
 *.ps1
 *.neon
+.lfsconfig

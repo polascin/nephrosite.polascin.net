@@ -50,9 +50,10 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          # Bez toho by checkout nechal docs/nephrogame.gif ako LFS pointer
-          # a rsync by na produkcii prepísal 168 MB súbor 130-bajtovým textom.
-          lfs: true
+          # Bez lfs: true. Sťahovanie 176 MB docs/nephrogame.gif pri každom behu
+          # vyčerpávalo mesačný Git LFS bandwidth. GIF ostáva na runneri ako
+          # LFS pointer, preto ho rsync nižšie vynecháva (--exclude), aby
+          # pointer neprepísal reálny súbor na produkcii.
 
       - name: Check deploy configuration
         id: cfg
@@ -131,6 +132,7 @@ jobs:
           rsync -rlptz --itemize-changes \
             --chmod=D755,F644 \
             --exclude-from=.deployignore \
+            --exclude=/docs/nephrogame.gif \
             -e "ssh -i ~/.ssh/deploy_key -p $DEPLOY_PORT -o BatchMode=yes" \
             ./ "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_PATH/"
 

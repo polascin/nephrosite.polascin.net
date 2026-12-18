@@ -1,0 +1,7 @@
+[lfs]
+	# docs/nephrogame.gif (176 MB) sa pri klonovaní nesťahuje. Každý nový klon,
+	# cloudový agent aj GitHub Actions by inak minul 176 MB LFS bandwidth.
+	# Stránka používa docs/nephrogame.mp4; GIF na produkcii už je a lokálne
+	# kópie s objektom v .git/lfs ho majú naďalej. Ručné stiahnutie:
+	#   git lfs pull --include=docs/nephrogame.gif --exclude=""
+	fetchexclude = docs/nephrogame.gif

@@ -113,9 +113,23 @@ function Get-DeployFiles {
             Write-Warning "Tracked file missing from the working tree, skipped: $p"
             continue
         }
+        if (Test-LfsPointer -Path (Join-Path $root $p)) {
+            Write-Warning "Git LFS pointer instead of real content, skipped (would overwrite the production file): $p"
+            continue
+        }
         $kept += $p
     }
     return $kept
+}
+
+function Test-LfsPointer {
+    # .lfsconfig excludes large LFS files from fetch, so a fresh clone holds a
+    # small text pointer in their place. Such a file must never be uploaded.
+    param([string]$Path)
+    $item = Get-Item -LiteralPath $Path
+    if ($item.Length -gt 1024) { return $false }
+    $head = [System.IO.File]::ReadAllText($item.FullName)
+    return $head.StartsWith('version https://git-lfs.github.com/spec/v1')
 }
 
 function Get-LocalHashes {
