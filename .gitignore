@@ -37,3 +37,6 @@ private/csp-reports/*.rotated
 tools/*.phar
 .php-cs-fixer.cache
 .phpstan.cache/
+
+# 176 MB GIF prezentácie, od 2026-12-18 mimo Gitu (len na produkcii, pozri .deployignore)
+docs/nephrogame.gif

@@ -106,8 +106,9 @@ Rozdiely voči Actions rsync:
 - Nepoužíva `rsync`; práva súborov idú z tar archívu (typicky 644/755).
 - Rovnako ako workflow **nepoužíva `--delete`**: remote-only súbory ostávajú
   (mazanie len po výslovnom súhlase, pozri `docs/REMOTE-ONLY-INVENTORY.md`).
-- Git LFS: pred uploadom musí byť `git lfs pull`, inak by pointer prepísal
-  veľký binárny súbor. Workflow to rieši `lfs: true` v checkoute.
+- Git LFS sa od 2026-12-18 nepoužíva. `docs/nephrogame.gif` (176 MB) je mimo Gitu,
+  existuje len na produkcii a je v `.deployignore`, takže ho deploy nemení ani nemaže.
+  `deploy.ps1` pre istotu nikdy nenahrá LFS pointer (staršie vetvy).
 
 Po commite na `main` over: (1) `deploy.ps1 -Apply` alebo post-commit SFTP,
 (2) produkčný smoke, (3) GHA validate success (rsync skip je očakávaný, kým
