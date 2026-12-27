@@ -81,7 +81,13 @@ Regenerácia po zmene tokenov v artefakte:
    v štýloch ako `var(--názov, záložná-hodnota)`; `css/tokens.css` neupravujte
    ručne. Súbor sa načíta cez `blocks/links.sk.php` (pred `<style>` blokom)
    a z `files/privacy.html` a `files/terms.html` (pred `legal.css`), čo vyhovuje
-   CSP `style-src 'self'`.
+   CSP `style-src 'self'`. PHP stránky dopĺňajú `?v=` hashom súboru
+   (`nephrosite_asset_url`). Statické právne stránky ten istý hash dostanú
+   priamo v tomto skripte, lebo `.htaccess` drží `tokens.css` sedem dní.
+   `legal.css` a `privacy-consent.js` majú tú istú sedemdňovú cache. Ich
+   `?v=` v `files/privacy.html` a `files/terms.html` je tiež prvých 10 znakov
+   SHA-256 súboru, nie ručné počítadlo. Po úprave bajtov hash v HTML obnovte;
+   `tools/test-csp.php` a `tools/test-integrations.cjs` to porovnajú so súborom.
 
 ## Autoritatívna lokálna cesta (`tools/deploy.ps1`)
 

@@ -12,6 +12,11 @@
   };
 
   var consentRecord = null;
+  var consentChannel = typeof window.BroadcastChannel === "function"
+    ? new window.BroadcastChannel(STORAGE_KEY)
+    : null;
+  var consentExpiryTimer = null;
+  var consentSyncTimer = null;
   var listeners = [];
   var loaded = {
     analytics: false,
@@ -23,6 +28,7 @@
   var googleAnalyticsConfigured = false;
   var GA_MEASUREMENT_IDS = ["G-QRSPED10HK", "G-E5ZP1RCYNE", "G-KQK88SFRVE"];
   var previouslyFocused = null;
+  var modalBackground = [];
 
   function setStatusText(text) {
     var status = document.getElementById("cookie-consent-status");
@@ -96,8 +102,20 @@
   }
 
   function writeConsentCookie(rawValue) {
+    var expires = getCookieExpiryDate();
+    try {
+      var parsed = JSON.parse(rawValue);
+      var recordExpiry = parsed && typeof parsed.expiresAt === "string"
+        ? Date.parse(parsed.expiresAt)
+        : NaN;
+      if (Number.isFinite(recordExpiry)) {
+        expires = new Date(recordExpiry);
+      }
+    } catch (err) {
+    }
+
     document.cookie = COOKIE_NAME + "=" + encodeStoredValue(rawValue) +
-      "; expires=" + getCookieExpiryDate().toUTCString() +
+      "; expires=" + expires.toUTCString() +
       "; path=/; SameSite=Lax; Secure";
   }
 
@@ -105,36 +123,31 @@
     document.cookie = COOKIE_NAME + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax; Secure";
   }
 
-  function readStoredValue() {
-    try {
-      var localValue = localStorage.getItem(STORAGE_KEY);
-      if (localValue) {
-        return localValue;
-      }
-    } catch (err) {
-    }
-
-    return readConsentCookie();
-  }
-
   function persistStoredValue(rawValue) {
-    var savedToLocalStorage = false;
-
+    writeConsentCookie(rawValue);
     try {
       localStorage.setItem(STORAGE_KEY, rawValue);
-      savedToLocalStorage = true;
+    } catch (err) {
+      // An older value must not hide the cookie when a write exceeds the quota.
+      removeLocalConsent();
+    }
+    if (consentChannel) {
+      consentChannel.postMessage(null);
+    }
+  }
+
+  function removeLocalConsent() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
     } catch (err) {
     }
-
-    writeConsentCookie(rawValue);
-    return savedToLocalStorage;
   }
 
   function clearStoredValue() {
     clearConsentCookie();
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch (err) {
+    removeLocalConsent();
+    if (consentChannel) {
+      consentChannel.postMessage(null);
     }
   }
 
@@ -142,37 +155,131 @@
     var safe = isObject(choices) ? choices : {};
     return {
       necessary: true,
-      preferences: safe.preferences === true,
+      // The site stores no interface preferences. Older records may still
+      // contain this field; it must not grant a storage purpose on its own.
+      preferences: false,
       analytics: safe.analytics === true,
       marketing: safe.marketing === true
     };
   }
 
-  function readStoredConsent() {
-    try {
-      var raw = readStoredValue();
-      if (!raw) {
-        return null;
-      }
+  function inspectStoredRecord(raw) {
+    if (!raw) {
+      return null;
+    }
 
+    try {
       var parsed = JSON.parse(raw);
       if (!isObject(parsed) || parsed.version !== VERSION || typeof parsed.expiresAt !== "string") {
-        clearStoredValue();
-        return null;
+        return {state: "invalid"};
       }
 
       var expiresAt = Date.parse(parsed.expiresAt);
-      if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-        clearStoredValue();
-        return null;
+      if (!Number.isFinite(expiresAt)) {
+        return {state: "invalid"};
+      }
+      if (expiresAt <= Date.now()) {
+        return {state: "expired"};
       }
 
-      parsed.choices = normalizeChoices(parsed.choices);
-      return parsed;
+      return {
+        state: "valid",
+        record: parsed
+      };
     } catch (err) {
-      clearStoredValue();
-      return null;
+      return {state: "invalid"};
     }
+  }
+
+  function parsedTime(record, field) {
+    var value = Date.parse(record && typeof record[field] === "string" ? record[field] : "");
+    return Number.isFinite(value) ? value : null;
+  }
+
+  // Use updatedAt only when both records have it. Otherwise compare expiresAt.
+  // A missing updatedAt must not borrow expiresAt as its rank: expiry sits
+  // about 180 days ahead of a real decision time and would look newer.
+  function cookieIsNewer(localRecord, cookieRecord) {
+    var localUpdated = parsedTime(localRecord.record, "updatedAt");
+    var cookieUpdated = parsedTime(cookieRecord.record, "updatedAt");
+    if (localUpdated !== null && cookieUpdated !== null) {
+      return cookieUpdated > localUpdated;
+    }
+
+    var localExpiry = parsedTime(localRecord.record, "expiresAt");
+    var cookieExpiry = parsedTime(cookieRecord.record, "expiresAt");
+    if (cookieExpiry !== null && localExpiry !== null && cookieExpiry !== localExpiry) {
+      return cookieExpiry > localExpiry;
+    }
+
+    // Same expiry and only one decision time: the dated record is the one we can order.
+    return cookieUpdated !== null && localUpdated === null;
+  }
+
+  function readStoredConsent() {
+    var localRaw = null;
+    var localReadable = true;
+    try {
+      localRaw = localStorage.getItem(STORAGE_KEY);
+    } catch (err) {
+      localReadable = false;
+    }
+
+    var cookieRaw = readConsentCookie();
+    var localRecord = inspectStoredRecord(localRaw);
+    var cookieRecord = inspectStoredRecord(cookieRaw);
+    var chosen = null;
+    var chosenRaw = null;
+
+    if (localRecord && localRecord.state === "valid" && cookieRecord && cookieRecord.state === "valid") {
+      if (cookieIsNewer(localRecord, cookieRecord)) {
+        chosen = cookieRecord;
+        chosenRaw = cookieRaw;
+      } else {
+        chosen = localRecord;
+        chosenRaw = localRaw;
+      }
+    } else if (localRecord && localRecord.state === "valid") {
+      chosen = localRecord;
+      chosenRaw = localRaw;
+    } else if (cookieRecord && cookieRecord.state === "valid") {
+      chosen = cookieRecord;
+      chosenRaw = cookieRaw;
+    }
+
+    var changed = false;
+    if (chosen) {
+      if (localReadable && localRaw !== chosenRaw) {
+        try {
+          localStorage.setItem(STORAGE_KEY, chosenRaw);
+          changed = true;
+        } catch (err) {
+          removeLocalConsent();
+        }
+      }
+      if (cookieRaw !== chosenRaw) {
+        writeConsentCookie(chosenRaw);
+        changed = true;
+      }
+      if (changed && consentChannel) {
+        consentChannel.postMessage(null);
+      }
+      chosen.record.choices = normalizeChoices(chosen.record.choices);
+      return chosen.record;
+    }
+
+    if (localRaw) {
+      removeLocalConsent();
+      changed = true;
+    }
+    if (cookieRaw) {
+      clearConsentCookie();
+      changed = true;
+    }
+    if (changed && consentChannel) {
+      consentChannel.postMessage(null);
+    }
+    return null;
   }
 
   function saveConsent(choices, source) {
@@ -185,6 +292,10 @@
     };
 
     persistStoredValue(JSON.stringify(consentRecord));
+    scheduleConsentExpiry();
+    if (reloadIfRevoked(consentRecord.choices)) {
+      return;
+    }
 
     try {
       applyConsent(consentRecord.choices);
@@ -197,8 +308,7 @@
     }
 
     setStatusText(
-      "Voľba uložená: preferencie " + (consentRecord.choices.preferences ? "povolené" : "zakázané") +
-      ", analytické " + (consentRecord.choices.analytics ? "povolené" : "zakázané") +
+      "Voľba uložená: analytické " + (consentRecord.choices.analytics ? "povolené" : "zakázané") +
       ", marketingové " + (consentRecord.choices.marketing ? "povolené" : "zakázané") + "."
     );
 
@@ -266,7 +376,7 @@
         ad_storage: "denied",
         ad_user_data: "denied",
         ad_personalization: "denied",
-        functionality_storage: "granted",
+        functionality_storage: "denied",
         security_storage: "granted",
         personalization_storage: "denied",
         wait_for_update: 500
@@ -280,15 +390,14 @@
 
     var analyticsGranted = choices.analytics ? "granted" : "denied";
     var marketingGranted = choices.marketing ? "granted" : "denied";
-    var preferencesGranted = choices.preferences ? "granted" : "denied";
 
     window.gtag("consent", "update", {
       analytics_storage: analyticsGranted,
       ad_storage: marketingGranted,
       ad_user_data: marketingGranted,
       ad_personalization: marketingGranted,
-      functionality_storage: preferencesGranted,
-      personalization_storage: preferencesGranted,
+      functionality_storage: "denied",
+      personalization_storage: "denied",
       security_storage: "granted"
     });
   }
@@ -342,6 +451,15 @@
     });
   }
 
+  function updateClarityConsent(choices) {
+    if (typeof window.clarity === "function") {
+      window.clarity("consentv2", {
+        analytics_Storage: choices.analytics ? "granted" : "denied",
+        ad_Storage: choices.marketing ? "granted" : "denied"
+      });
+    }
+  }
+
   function applyConsent(choices) {
     var normalized = normalizeChoices(choices);
 
@@ -356,12 +474,7 @@
       loadAnalyticsScripts();
     }
 
-    if (typeof window.clarity === "function") {
-      window.clarity("consentv2", {
-        analytics_Storage: normalized.analytics ? "granted" : "denied",
-        ad_Storage: normalized.marketing ? "granted" : "denied"
-      });
-    }
+    updateClarityConsent(normalized);
 
     if (normalized.marketing) {
       loadMarketingScripts();
@@ -434,8 +547,7 @@
   }
 
   function getChoiceSummary(choices) {
-    return "preferencie " + (choices.preferences ? "povolené" : "zakázané") +
-      ", analytické " + (choices.analytics ? "povolené" : "zakázané") +
+    return "analytické " + (choices.analytics ? "povolené" : "zakázané") +
       ", marketingové " + (choices.marketing ? "povolené" : "zakázané") + ".";
   }
 
@@ -448,13 +560,9 @@
 
   function syncPreferenceInputs(choices) {
     var current = normalizeChoices(choices || defaultChoices);
-    var pref = document.getElementById("cookie-pref-preferences");
     var analytics = document.getElementById("cookie-pref-analytics");
     var marketing = document.getElementById("cookie-pref-marketing");
 
-    if (pref) {
-      pref.checked = current.preferences;
-    }
     if (analytics) {
       analytics.checked = current.analytics;
     }
@@ -472,7 +580,7 @@
     syncPreferenceInputs(choices);
   }
 
-  function setBannerVisible(visible) {
+  function setBannerVisible(visible, focusOnShow) {
     var banner = document.getElementById("cookie-banner");
     if (!banner) {
       return;
@@ -481,18 +589,23 @@
     if (visible) {
       banner.removeAttribute("hidden");
       var firstAction = banner.querySelector("button");
-      if (firstAction && typeof firstAction.focus === "function") {
+      if (focusOnShow && firstAction) {
         firstAction.focus();
       }
     } else {
+      var hadFocus = banner.contains(document.activeElement);
       banner.setAttribute("hidden", "");
+      var main = document.getElementById("content");
+      if (hadFocus && main) {
+        main.focus();
+      }
     }
   }
 
   function openModal() {
     var backdrop = document.getElementById("cookie-modal-backdrop");
     var modal = document.getElementById("cookie-modal");
-    if (!backdrop || !modal) {
+    if (!backdrop || !modal || !backdrop.hasAttribute("hidden")) {
       return;
     }
 
@@ -500,6 +613,10 @@
     backdrop.removeAttribute("hidden");
     backdrop.setAttribute("aria-hidden", "false");
     document.body.classList.add("cookie-modal-open");
+    modalBackground = Array.from(document.body.children).filter(function (element) {
+      return element !== backdrop && !element.inert;
+    });
+    modalBackground.forEach(function (element) { element.inert = true; });
 
     syncPreferenceInputs((consentRecord && consentRecord.choices) ? consentRecord.choices : defaultChoices);
     setCustomizeExpanded(true);
@@ -520,10 +637,17 @@
     }
 
     document.body.classList.remove("cookie-modal-open");
+    modalBackground.forEach(function (element) { element.inert = false; });
+    modalBackground = [];
     setCustomizeExpanded(false);
 
-    if (previouslyFocused && typeof previouslyFocused.focus === "function") {
-      previouslyFocused.focus();
+    var focusTarget = previouslyFocused;
+    previouslyFocused = null;
+    if (!focusTarget || !focusTarget.isConnected || focusTarget.closest("[hidden]")) {
+      focusTarget = document.getElementById("content");
+    }
+    if (focusTarget) {
+      focusTarget.focus();
     }
   }
 
@@ -544,7 +668,8 @@
       return;
     }
 
-    var focusable = modal.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
+    var focusable = Array.from(modal.querySelectorAll("button, [href], input, select, textarea, [tabindex]"))
+      .filter(function (element) { return element.tabIndex >= 0 && !element.matches(":disabled"); });
     if (!focusable.length) {
       return;
     }
@@ -575,7 +700,7 @@
     if (acceptAll) {
       acceptAll.addEventListener("click", function () {
         setBannerVisible(false);
-        saveConsent({ preferences: true, analytics: true, marketing: true }, "accept_all");
+        saveConsent({ preferences: false, analytics: true, marketing: true }, "accept_all");
       });
     }
 
@@ -592,7 +717,6 @@
 
     if (savePrefs) {
       savePrefs.addEventListener("click", function () {
-        var preferences = document.getElementById("cookie-pref-preferences");
         var analytics = document.getElementById("cookie-pref-analytics");
         var marketing = document.getElementById("cookie-pref-marketing");
 
@@ -600,7 +724,7 @@
         closeModal();
 
         saveConsent({
-          preferences: preferences ? preferences.checked : false,
+          preferences: false,
           analytics: analytics ? analytics.checked : false,
           marketing: marketing ? marketing.checked : false
         }, "custom");
@@ -611,7 +735,7 @@
       modalAccept.addEventListener("click", function () {
         setBannerVisible(false);
         closeModal();
-        saveConsent({ preferences: true, analytics: true, marketing: true }, "modal_accept_all");
+        saveConsent({ preferences: false, analytics: true, marketing: true }, "modal_accept_all");
       });
     }
 
@@ -659,21 +783,77 @@
     });
   }
 
+  function reloadIfRevoked(choices) {
+    var revoked = (loaded.analytics && !choices.analytics) || (loaded.marketing && !choices.marketing);
+    if (revoked) {
+      // Each vendor can throw independently. Notify both before navigation.
+      updateGoogleDisableFlags(choices);
+      try {
+        updateGoogleConsent(choices);
+      } catch (err) {
+        // Continue with Clarity even if the Google callback fails.
+      }
+      try {
+        updateClarityConsent(choices);
+      } catch (err) {
+        // Reload still removes the scripts for revoked categories.
+      }
+      window.location.reload();
+    }
+    return revoked;
+  }
+
   function handleConsentStorageChange(event) {
     if (event.storageArea !== localStorage || (event.key !== STORAGE_KEY && event.key !== null)) {
       return;
     }
 
-    var storedConsent = readStoredConsent();
-    var choices = storedConsent ? storedConsent.choices : defaultChoices;
-    if ((loaded.analytics && !choices.analytics) || (loaded.marketing && !choices.marketing)) {
-      // Reload to stop vendors already running in this tab.
-      window.location.reload();
+    refreshConsent();
+  }
+
+  function scheduleConsentExpiry() {
+    clearTimeout(consentExpiryTimer);
+    consentExpiryTimer = null;
+    if (consentRecord) {
+      // The browser timeout cannot represent the full 180-day consent period.
+      var remaining = Date.parse(consentRecord.expiresAt) - Date.now();
+      consentExpiryTimer = setTimeout(refreshConsent, Math.max(0, Math.min(remaining, 2147483647)));
+    }
+  }
+
+  function refreshConsent() {
+    var previous = consentRecord;
+    consentRecord = readStoredConsent();
+    scheduleConsentExpiry();
+
+    // Resuming an unchanged page must leave unsaved dialog choices alone.
+    if (JSON.stringify(previous) === JSON.stringify(consentRecord)) {
+      return;
+    }
+
+    var choices = consentRecord ? consentRecord.choices : defaultChoices;
+    if (!reloadIfRevoked(choices)) {
+      applyConsent(choices);
+      updateUiSummary(choices, !!consentRecord);
+      setBannerVisible(shouldShowBanner());
+      fireConsentChange();
     }
   }
 
   function initConsent() {
     initImageFallbacks();
+    document.querySelectorAll("details.pdf-preview").forEach(function (preview) {
+      var frame = preview.querySelector("iframe[data-pdf-src]");
+      if (!frame) {
+        return;
+      }
+      preview.addEventListener("toggle", function () {
+        if (preview.open && !frame.hasAttribute("src")) {
+          frame.src = frame.getAttribute("data-pdf-src");
+        }
+      });
+      preview.removeAttribute("hidden");
+    });
     consentRecord = readStoredConsent();
 
     if (!consentRecord) {
@@ -691,8 +871,34 @@
     }
 
     wireUiEvents();
+    scheduleConsentExpiry();
     window.addEventListener("storage", handleConsentStorageChange);
-    setBannerVisible(shouldShowBanner());
+    if (consentChannel) {
+      consentChannel.addEventListener("message", function () {
+        refreshConsent();
+        // A cookie update can become visible after the broadcast reaches this tab.
+        clearTimeout(consentSyncTimer);
+        consentSyncTimer = setTimeout(refreshConsent, 100);
+      });
+    }
+    if (window.cookieStore) {
+      window.cookieStore.addEventListener("change", function (event) {
+        if (event.changed.concat(event.deleted).some(function (cookie) { return cookie.name === COOKIE_NAME; })) {
+          refreshConsent();
+        }
+      });
+    }
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) {
+        refreshConsent();
+      }
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") {
+        refreshConsent();
+      }
+    });
+    setBannerVisible(shouldShowBanner(), true);
     ensureExternalBlankLinksAreSafe();
   }
 
@@ -702,9 +908,14 @@
     reset: function () {
       clearStoredValue();
       consentRecord = null;
+      scheduleConsentExpiry();
+      if (reloadIfRevoked(defaultChoices)) {
+        return;
+      }
       applyConsent(defaultChoices);
       updateUiSummary(defaultChoices, false);
-      setBannerVisible(true);
+      setBannerVisible(true, true);
+      fireConsentChange();
     },
     onChange: function (callback) {
       if (typeof callback === "function") {

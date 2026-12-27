@@ -30,7 +30,7 @@ nephrosite_csp_send_headers();
     <?php include "./blocks/ns.sk.php"; ?>
   </header>
 
-  <main id="content">
+  <main id="content" tabindex="-1">
 
 	<section>
 	  <?php require "./blocks/current.sk.php"; ?>

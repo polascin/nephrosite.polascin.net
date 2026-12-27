@@ -18,6 +18,8 @@ error_log
 php_errors.log
 private/csp-reports/*.jsonl
 private/csp-reports/*.rotated
+private/csp-reports/reports.jsonl.lock
+private/csp-reports/reports.jsonl.previous
 
 # Claude Code — celý adresár je lokálny
 .claude/

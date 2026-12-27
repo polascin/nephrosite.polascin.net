@@ -23,7 +23,7 @@
 <!-- ClustrMaps: first-party SVG only. Vendor host currently resolves to
      127.0.0.1 / connection refused, so no outbound link until it recovers. -->
 <figure class="centered visitor-map">
-	<img src="/pix/clustrmaps-visitor-map.svg" width="300" height="150" alt="Lokálny náhľad mapy návštev (snapshot ClustrMaps)">
+	<img src="<?php echo htmlspecialchars(nephrosite_asset_url('/pix/clustrmaps-visitor-map.svg'), ENT_QUOTES, 'UTF-8'); ?>" width="300" height="150" alt="Lokálny náhľad mapy návštev (snapshot ClustrMaps)">
 	<figcaption class="meta-muted">Lokálny náhľad mapy návštev. Externá služba ClustrMaps nie je momentálne dostupná.</figcaption>
 </figure>
 <!-- The End of the ClustrMaps Code -->

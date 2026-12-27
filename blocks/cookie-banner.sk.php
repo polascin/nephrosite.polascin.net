@@ -6,7 +6,7 @@
             <div class="cookie-banner-copy">
                 <h2 id="cookie-banner-title" class="cookie-title">Cookies iba pod vašou kontrolou</h2>
                 <p id="cookie-banner-desc" class="cookie-text">
-                    Nevyhnutné cookies používame pre bezpečnosť a funkčnosť webu. Preferencie, analytické a marketingové
+                    Nevyhnutné cookies používame pre bezpečnosť a funkčnosť webu. Analytické a marketingové
                     úložiská sú štandardne vypnuté a aktivujú sa až po vašom výslovnom súhlase.
                 </p>
                 <ul class="cookie-points" aria-label="Základné pravidlá súhlasu">
@@ -72,22 +72,9 @@
                     <p class="cookie-row-meta">Právny základ: oprávnený záujem.</p>
                 </div>
                 <label class="cookie-toggle">
-                    <input type="checkbox" checked disabled aria-describedby="cookie-necessary-state">
-                    <span id="cookie-necessary-state">Vždy aktívne</span>
+                    <input type="checkbox" checked disabled>
+                    <span>Vždy aktívne<span class="sr-only"> pre nevyhnutné cookies</span></span>
                 </label>
-            </div>
-
-            <div class="cookie-row">
-                <div class="cookie-row-copy">
-                    <h3>Preferencie</h3>
-                    <p>Zapamätajú lokálne voľby rozhrania a znižujú počet opakovaných výziev.</p>
-                    <p class="cookie-row-meta">Aktivujú sa iba po súhlase.</p>
-                </div>
-                <label class="cookie-toggle" for="cookie-pref-preferences">
-                    <input type="checkbox" id="cookie-pref-preferences" aria-describedby="cookie-pref-preferences-hint">
-                    <span>Povoliť</span>
-                </label>
-                <span id="cookie-pref-preferences-hint" class="sr-only">Povoliť preferenčné cookies.</span>
             </div>
 
             <div class="cookie-row">
@@ -97,10 +84,9 @@
                     <p class="cookie-row-meta">Nástroje: Microsoft Clarity, Google Analytics.</p>
                 </div>
                 <label class="cookie-toggle" for="cookie-pref-analytics">
-                    <input type="checkbox" id="cookie-pref-analytics" aria-describedby="cookie-pref-analytics-hint">
-                    <span>Povoliť</span>
+                    <input type="checkbox" id="cookie-pref-analytics">
+                    <span>Povoliť<span class="sr-only"> analytické cookies</span></span>
                 </label>
-                <span id="cookie-pref-analytics-hint" class="sr-only">Povoliť analytické cookies.</span>
             </div>
 
             <div class="cookie-row">
@@ -110,10 +96,9 @@
                     <p class="cookie-row-meta">Nástroj: Fastbase.</p>
                 </div>
                 <label class="cookie-toggle" for="cookie-pref-marketing">
-                    <input type="checkbox" id="cookie-pref-marketing" aria-describedby="cookie-pref-marketing-hint">
-                    <span>Povoliť</span>
+                    <input type="checkbox" id="cookie-pref-marketing">
+                    <span>Povoliť<span class="sr-only"> marketingové cookies</span></span>
                 </label>
-                <span id="cookie-pref-marketing-hint" class="sr-only">Povoliť marketingové cookies.</span>
             </div>
         </div>
 

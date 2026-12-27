@@ -5,10 +5,12 @@ declare(strict_types=1);
 /**
  * Per-request CSP nonce helpers.
  *
- * Markup emits nonce="…" on first-party inline <script> tags. The enforced CSP
- * header still uses 'unsafe-inline' (CSP3 would drop 'unsafe-inline' if a nonce
- * were listed there). Report-Only on PHP pages includes the matching 'nonce-…'
- * via blocks/csp-bootstrap.php for measurement before enforcement.
+ * Markup emits nonce="…" on the JSON-LD script. Enforced script-src does not
+ * list that nonce and does not use 'unsafe-inline'. Do not add the nonce to
+ * the enforced policy in the same change as style-src: CSP3 ignores
+ * 'unsafe-inline' once a nonce or hash is present, and inline styles still
+ * need it. Report-Only on PHP pages includes the matching nonce so the inline
+ * script can be measured before any enforcement change.
  */
 
 /**

@@ -62,7 +62,7 @@ nephrosite_csp_send_headers();
     <?php include __DIR__ . "/ns.sk.php"; ?>
   </header>
 
-  <main id="content">
+  <main id="content" tabindex="-1">
 
     <nav class="topic-breadcrumb" aria-label="Omrvinková navigácia">
       <a href="/">NephroSite</a>

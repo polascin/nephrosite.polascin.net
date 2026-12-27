@@ -123,33 +123,56 @@ function nephrosite_csp_sanitize_reports(mixed $payload): array
  *
  * @param list<array<string, mixed>> $reports
  */
-function nephrosite_csp_append_reports(array $reports): void
+function nephrosite_csp_append_reports(array $reports, ?string $path = null): void
 {
     if ($reports === []) {
         return;
     }
 
-    $path = nephrosite_csp_report_log_path();
+    $path ??= nephrosite_csp_report_log_path();
     $dir = dirname($path);
     if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
         return;
     }
 
-    if (is_file($path) && filesize($path) >= NEPHROSITE_CSP_REPORT_LOG_MAX_BYTES) {
-        $rotated = $path . '.' . gmdate('YmdHis') . '.rotated';
-        @rename($path, $rotated);
-    }
-
     $lines = '';
     $now = gmdate('c');
     foreach ($reports as $report) {
-        $lines .= json_encode(
+        $line = json_encode(
             ['ts' => $now, 'report' => $report],
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-        ) . "\n";
+        );
+        if ($line !== false) {
+            $lines .= $line . "\n";
+        }
     }
 
-    @file_put_contents($path, $lines, FILE_APPEND | LOCK_EX);
+    if ($lines === '' || strlen($lines) > NEPHROSITE_CSP_REPORT_LOG_MAX_BYTES) {
+        return;
+    }
+
+    // This lock stays in place when the log is renamed. Cap the active file
+    // and keep one previous generation without accumulating new archives.
+    $lock = @fopen($path . '.lock', 'c');
+    if ($lock === false) {
+        return;
+    }
+    try {
+        if (!flock($lock, LOCK_EX)) {
+            return;
+        }
+        clearstatcache(true, $path);
+        if (is_file($path)) {
+            $size = @filesize($path);
+            if ($size === false || ($size + strlen($lines) > NEPHROSITE_CSP_REPORT_LOG_MAX_BYTES
+                && !@rename($path, $path . '.previous'))) {
+                return;
+            }
+        }
+        @file_put_contents($path, $lines, FILE_APPEND);
+    } finally {
+        fclose($lock);
+    }
 }
 
 /**

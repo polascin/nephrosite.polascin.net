@@ -1,7 +1,7 @@
 <style>
 
 body {
-	font-family: var(--font-sans, system-ui);
+	font-family: var(--font-sans, system-ui, sans-serif);
 	text-align: center;
 	color: var(--maroon, #800000);
 	background-color: var(--white, #ffffff);
@@ -13,14 +13,46 @@ body {
 
 a, a:link, a:visited {
 	color: var(--maroon, #800000);
+	text-decoration-line: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+a:hover,
+a:active,
+a:focus-visible {
+	/* Pôvodná hover farba olive nespĺňa na bielej WCAG 1.4.3 (asi 4,2:1). */
+	color: #4d0000;
+	text-decoration-thickness: 2px;
+}
+
+/* Obrázok ostáva bez čiary. Viditeľný text v tom istom odkaze ostáva podčiarknutý. */
+a:has(img),
+a:hover:has(img),
+a:active:has(img),
+a:focus-visible:has(img) {
 	text-decoration: none;
+	color: var(--maroon, #800000);
 }
 
-a:hover {
-	color: var(--olive, #808000);
+a:has(img) :is(h2, h3, .ns-panel-subtitle),
+a:hover:has(img) :is(h2, h3, .ns-panel-subtitle),
+a:focus-visible:has(img) :is(h2, h3, .ns-panel-subtitle) {
+	text-decoration-line: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
 }
 
-a:active {
+a:hover:has(img) :is(h2, h3, .ns-panel-subtitle),
+a:focus-visible:has(img) :is(h2, h3, .ns-panel-subtitle) {
+	text-decoration-thickness: 2px;
+}
+
+a.skip-link,
+a.skip-link:hover,
+a.skip-link:focus,
+a.skip-link:focus-visible {
+	text-decoration: none;
 	color: var(--maroon, #800000);
 }
 
@@ -44,7 +76,7 @@ table.lecture {
 	border-style: solid;
 	border-width: var(--border-medium, 3px);
 	border-spacing: var(--table-spacing, 2em);
-	font-family: var(--font-blinker, 'Blinker');
+	font-family: var(--font-blinker, "Blinker", system-ui, sans-serif);
 }
 
 table.lecture th {
@@ -52,7 +84,7 @@ table.lecture th {
 	border-style: none;
 	border-width: var(--border-thin, 1px);
   padding: var(--cell-pad-sm, 1em);
-  font-family: var(--font-blaka, 'Blaka');
+  font-family: var(--font-blaka, "Blaka", serif);
 }
 
 table.lecture td {
@@ -81,7 +113,7 @@ table.lecture caption {
 	font-variant: small-caps;
 	font-weight: bold;
 	text-align: left;
-	font-family: var(--font-blinker, 'Blinker');
+	font-family: var(--font-blinker, "Blinker", system-ui, sans-serif);
 }
 
 table.lecture thead {
@@ -97,6 +129,7 @@ table.lecture tfoot td {
 
 table.lecture iframe {
   width: 100%;
+  box-sizing: border-box;
   background-color: var(--ghostwhite, #f8f8ff);
 }
 
@@ -110,7 +143,7 @@ table.nephrology {
 	border-style: solid;
 	border-width: var(--border-medium, 3px);
 	border-spacing: var(--table-spacing, 2em);
-	font-family: var(--font-fenix, 'Fenix');
+	font-family: var(--font-fenix, "Fenix", serif);
 }
 
 table.nephrology h1,h2,h3 {
@@ -124,13 +157,13 @@ table.nephrology caption {
 	font-variant: small-caps;
 	font-weight: bold;
 	text-align: left;
-	font-family: var(--font-blinker, 'Blinker');
+	font-family: var(--font-blinker, "Blinker", system-ui, sans-serif);
 }
 
 table.nephrology th {
   text-align: right;
   padding: var(--cell-pad-sm, 1em);
-  font-family: var(--font-blaka, 'Blaka');
+  font-family: var(--font-blaka, "Blaka", serif);
   background-color: var(--azure, #f0ffff);
 }
 
@@ -196,7 +229,9 @@ hr.copyright {
 hr.promohr {
 	border-style: dotted;
 	border-width: var(--border-thin, 1px);
-	color: var(--silver, #c0c0c0);
+	/* Silver #c0c0c0 má na bielej 1,82:1. Oddeľovač potrebuje aspoň 3:1. */
+	border-color: var(--gray, #808080);
+	color: var(--gray, #808080);
 	margin-top: 0em;
 	margin-bottom: 0em;
 }
@@ -205,6 +240,8 @@ hr.promohr {
 	margin-top: 1.6em;
 	font-style: italic;
 	font-size: small;
+	/* Obal adresára mal color: silver. Na bielej je to 1,82:1. */
+	color: var(--legal-meta, #666666);
 }
 
 .clearfix::after {
@@ -222,7 +259,8 @@ hr.promohr {
   font-style: italic;
   font-size: small;
   text-decoration-line: underline;
-  color: var(--darksalmon, #e9967a);
+  /* Pôvodná lososová farba má na pozadí prednášky asi 2,2:1. */
+  color: var(--sienna, #a0522d);
   padding-bottom: 0.25em;
 }
 
@@ -250,12 +288,28 @@ hr.promohr {
 }
 
 .lectureframe {
+	box-sizing: border-box;
 	border-width: var(--border-thin, 1px);
 	border-style: solid;
 	border-color: var(--gray, #808080);
 	width: var(--halfslide-width, 450px);
 	height: 30em;
 	max-width: 100%;
+}
+
+.pdf-preview > summary {
+	box-sizing: border-box;
+	min-height: 44px;
+	padding-block: 0.6em;
+	cursor: pointer;
+}
+
+.lecture-embed {
+	box-sizing: border-box;
+	display: inline-block;
+	max-width: 100%;
+	padding: clamp(0.5rem, 5vw, 2rem);
+	background-color: var(--white, #ffffff);
 }
 
 .ns-panel-image {
@@ -357,18 +411,19 @@ hr.promohr {
 }
 
 .meta-muted {
-	color: var(--gray, #808080);
+	/* Pôvodná sivá má na bielej asi 3,9:1. */
+	color: var(--legal-meta, #666666);
 	font-size: smaller;
 }
 
 .meta-light {
-	color: var(--silver, #c0c0c0);
+	color: var(--legal-meta, #666666);
 	font-size: small;
 	font-style: italic;
 }
 
 .tools-muted {
-	color: var(--gray, #808080);
+	color: var(--legal-meta, #666666);
 }
 
 .inline-table-box {
@@ -383,7 +438,8 @@ hr.promohr {
 
 .thanks-box {
 	display: inline-table;
-	border: var(--border-thin, 1px) solid var(--silver, #c0c0c0);
+	/* Silver na whitesmoke má 1,67:1. Rámček potrebuje aspoň 3:1. */
+	border: var(--border-thin, 1px) solid var(--gray, #808080);
 	padding: var(--cell-pad-sm, 1em);
 	background-color: var(--whitesmoke, #f5f5f5);
 }
@@ -519,6 +575,9 @@ nav.privacy-links {
 	background: var(--white, #ffffff);
 	border: var(--border-thin, 1px) solid var(--control-border, #8b7d7d);
 	padding: var(--settings-btn-pad-y, 0.25rem) var(--settings-btn-pad-x, 0.6rem);
+	min-height: var(--touch-min, 44px);
+	display: inline-flex;
+	align-items: center;
 	cursor: pointer;
 }
 
@@ -553,6 +612,10 @@ nav.privacy-links {
 	right: var(--banner-inset, 1rem);
 	bottom: var(--banner-inset, 1rem);
 	max-width: var(--banner-max, 76rem);
+	max-height: calc(100vh - var(--banner-inset, 1rem) * 2);
+	max-height: calc(100dvh - var(--banner-inset, 1rem) * 2);
+	box-sizing: border-box;
+	overflow-y: auto;
 	margin: 0 auto;
 	border-radius: var(--radius-lg, 1.1rem);
 	background: linear-gradient(135deg, var(--cookie-banner-bg-1, #fffef8) 0%, var(--cookie-banner-bg-2, #fff6ea) 50%, var(--cookie-banner-bg-3, #f6efe5) 100%);
@@ -766,8 +829,10 @@ nav.privacy-links {
 	border-radius: var(--radius-md, 1rem);
 	max-width: var(--modal-max, 56rem);
 	width: 100%;
+	box-sizing: border-box;
 	padding: var(--banner-pad, 1.25rem);
-	max-height: 90vh;
+	max-height: min(90vh, 100%);
+	max-height: min(90dvh, 100%);
 	overflow: auto;
 	text-align: left;
 	box-shadow: var(--shadow-modal, 0 28px 60px rgba(35, 20, 3, 0.28));
@@ -846,6 +911,8 @@ nav.privacy-links {
 	font-weight: 600;
 	color: var(--cookie-toggle-text, #3f3f3f);
 	padding: var(--toggle-pad-y, 0.7rem) var(--toggle-pad-x, 0.9rem);
+	min-height: var(--touch-min, 44px);
+	box-sizing: border-box;
 	border-radius: var(--radius-pill, 999px);
 	background: var(--cookie-toggle-bg, #f8f2e8);
 	border: var(--border-thin, 1px) solid var(--cookie-toggle-border, #e2d0b7);
@@ -869,13 +936,22 @@ body.cookie-modal-open {
 }
 
 @media (max-width: 700px) {
+	table.lecture {
+		border-spacing: 0.5rem;
+		overflow-wrap: anywhere;
+	}
+
+	table.lecture td {
+		padding: 0.5rem;
+	}
+
 	.cookie-banner {
 		left: 0.5rem;
 		right: 0.5rem;
 		bottom: 0.5rem;
 		padding: 0.95rem;
 		max-height: 75vh;
-		overflow-y: auto;
+		max-height: 75dvh;
 	}
 
 	.cookie-banner-grid {
@@ -948,6 +1024,7 @@ body.cookie-modal-open {
 .topic-article {
 	max-width: var(--article-max, 70rem);
 	margin: 0 auto;
+	overflow-wrap: anywhere;
 }
 
 .topic-back {

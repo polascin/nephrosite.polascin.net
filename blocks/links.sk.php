@@ -12,6 +12,6 @@
 // Self-hosted Blinker, Blaka, Fenix (SIL OFL 1.1). See /fonts/OFL-*.ofl and css/fonts.css.
 // Google Fonts preconnect/stylesheet removed 2026-11-05 (loop #5).
 ?>
-<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="<?php echo htmlspecialchars(nephrosite_asset_url('/css/fonts.css'), ENT_QUOTES, 'UTF-8'); ?>">
 <?php /* Dizajnové tokeny (css/tokens.css, generované z tokens.json – pozri DEPLOY.md); musia byť načítané pred blocks/styles.css.php. */ ?>
-<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="<?php echo htmlspecialchars(nephrosite_asset_url('/css/tokens.css'), ENT_QUOTES, 'UTF-8'); ?>">

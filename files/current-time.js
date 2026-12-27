@@ -13,6 +13,10 @@
   const current = document.querySelector('#current');
   const internetTime = document.querySelector('#internettime');
 
+  if (!dayNumber || !weekNumber || !yearNumber || !timeZone || !current || !internetTime) {
+    return;
+  }
+
   function getISOWeekNumber(calendarDate) {
     const thursday = new Date(calendarDate);
     const weekday = (thursday.getUTCDay() + 6) % 7;

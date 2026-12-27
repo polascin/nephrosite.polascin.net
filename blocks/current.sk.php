@@ -1,5 +1,6 @@
 <div>
 	<a href="https://en.wikipedia.org/wiki/Swatch_Internet_Time" target="_blank" rel="noopener noreferrer">
+		<span class="sr-only">Internetový čas Swatch: </span>
 		<span id="internettime" style="font-weight: bold; "></span>
 		<span class="sr-only"> (otvorí sa v novom okne)</span>
 	</a>
@@ -15,5 +16,5 @@
 	</a>
 </div>
 
-<script src="/files/current-time.js?v=2"></script>
+<script src="<?php echo htmlspecialchars(nephrosite_asset_url('/files/current-time.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
 

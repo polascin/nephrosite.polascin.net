@@ -145,6 +145,11 @@ function checkWorkflowWatchesTest(string $workflow, string $event): void
 function checkMarkup(array $directives, string $html, string $file): void
 {
     check(!hasMetaCsp($html), "$file: meta CSP.");
+    $liveHtml = preg_replace('~<!--.*?-->~s', '', $html);
+    check(
+        !preg_match('~<a\b[^>]*\s+href="[^"]*&[a-z][a-z0-9_]*=~i', $liveHtml),
+        "$file: escape query separators in HTML link attributes."
+    );
     preg_match_all('~<(script|link|img|iframe|video|audio|source|embed|object)\b([^>]*)>~i', $html, $tags, PREG_SET_ORDER);
     foreach ($tags as $tag) {
         preg_match_all('~([\w-]+)\s*=\s*(["\'])(.*?)\2~s', $tag[2], $matches, PREG_SET_ORDER);
@@ -172,6 +177,11 @@ function checkMarkup(array $directives, string $html, string $file): void
                 default => null,
             };
             $url = $attrs['href'] ?? null;
+        }
+        if ($name === 'iframe' && isset($attrs['data-pdf-src'])) {
+            check($url === null && str_starts_with($attrs['data-pdf-src'], '/docs/'),
+                "$file: PDF previews must defer loading a local document.");
+            $url = $attrs['data-pdf-src'];
         }
         if ($directive !== null && $url !== null) {
             check(permits($directives, $directive, $url), "$file: $directive does not cover $url");
@@ -336,8 +346,50 @@ function checkReportHandlerUnit(): void
     check($reportingApi[0] === $expected, 'Reporting API fields must be normalized and sanitized.');
 }
 
+function checkReportLogRotation(): void
+{
+    $dir = dirname(__DIR__) . '/tools/csp-log-test-' . bin2hex(random_bytes(6)) . '.tmp';
+    check(mkdir($dir, 0700), 'Could not create an isolated CSP test directory.');
+    $path = $dir . '/reports.jsonl';
+    try {
+        $limit = NEPHROSITE_CSP_REPORT_LOG_MAX_BYTES;
+        $fixture = str_repeat("{}\n", intdiv($limit, 3));
+        file_put_contents($path, $fixture);
+        nephrosite_csp_append_reports([['blocked-uri' => 'inline']], $path);
+        check(file_get_contents($path . '.previous') === $fixture, 'Rotate before the write exceeds the size limit.');
+        $first = file_get_contents($path);
+        check(is_string($first) && str_contains($first, 'inline'), 'The first batch belongs in the new active log.');
+        nephrosite_csp_append_reports([['blocked-uri' => 'eval']], $path);
+        check(str_starts_with(file_get_contents($path), $first), 'A later batch must append to the active log.');
+
+        file_put_contents($path, $fixture . "\n");
+        nephrosite_csp_append_reports([['blocked-uri' => 'data']], $path);
+        check(file_get_contents($path . '.previous') === $fixture . "\n", 'Replace only the managed previous generation.');
+        check(str_contains(file_get_contents($path), 'data'), 'The second rotation must also start a fresh log.');
+        check(count(glob($dir . '/*')) === 3, 'Only the current log, previous log and lock may be created.');
+    } finally {
+        foreach (glob($dir . '/*') as $file) {
+            unlink($file);
+        }
+        rmdir($dir);
+    }
+}
+
 try {
     $configuration = file_get_contents('.htaccess');
+    preg_match(
+        '~^\h*Header always set X-Robots-Tag "noindex, nofollow, noarchive" "expr=%\{REQUEST_URI\} =\~ m#([^\r\n#]+)#"\h*$~m',
+        $configuration,
+        $noindexRule
+    );
+    check(isset($noindexRule[1]), 'Noindex must apply to error responses as well as successful responses.');
+    $noindexPath = '~' . $noindexRule[1] . '~';
+    foreach (['/blocks', '/blocks/styles.css.php', '/segments/', '/ipvrm.files/header.htm'] as $path) {
+        check(preg_match($noindexPath, $path) === 1, 'Missing noindex for ' . $path);
+    }
+    foreach (['/', '/privacy', '/ipvrm.htm', '/ipvrmXfiles/', '/segments-extra/'] as $path) {
+        check(preg_match($noindexPath, $path) === 0, 'Unexpected noindex for ' . $path);
+    }
     $workflow = file_get_contents('.github/workflows/csp-regression.yml');
     checkWorkflowWatchesTest($workflow, 'pull_request');
     checkWorkflowWatchesTest($workflow, 'push');
@@ -361,6 +413,7 @@ try {
     checkNonceHelpers();
     checkPhpBootstrap($enforcedPolicy, $reportOnlyPolicy);
     checkReportHandlerUnit();
+    checkReportLogRotation();
 
     foreach (['default-src', 'base-uri', 'frame-ancestors', 'form-action', 'media-src'] as $name) {
         check(($directives[$name] ?? []) === ["'self'"], "Expected $name 'self'.");
@@ -400,18 +453,25 @@ try {
         fclose($pipes[2]);
         $exitCode = proc_close($process);
         check($exitCode === 0 && $errors === '', "$page render failed: $errors");
-        check(str_contains($html, '<main id="content">'), "$page did not render its content.");
+        check(str_contains($html, '<main id="content" tabindex="-1">'), "$page lacks its focusable main landmark.");
         checkMarkup($directives, $html, $page);
-        check(str_contains($html, '<script src="/files/consent-manager.js?v=3"></script>'),
-            "$page: expected the external consent manager.");
+        $consentVersion = substr((string) hash_file('sha256', $root . '/files/consent-manager.js'), 0, 10);
+        check(str_contains($html, '<script src="/files/consent-manager.js?v=' . $consentVersion . '"></script>'),
+            "$page: consent manager must be cache-busted with its file hash.");
         if ($page === 'index.php') {
-            check(str_contains($html, '<script src="/files/current-time.js?v=2"></script>'),
-                "$page: expected the external clock.");
+            $clockVersion = substr((string) hash_file('sha256', $root . '/files/current-time.js'), 0, 10);
+            check(str_contains($html, '<script src="/files/current-time.js?v=' . $clockVersion . '"></script>'),
+                "$page: clock script must be cache-busted with its file hash.");
         }
     }
     foreach (['files/privacy.html', 'files/terms.html', 'ipvrm.htm'] as $file) {
         checkMarkup($directives, file_get_contents($file), $file);
     }
+    $archive = file_get_contents('ipvrm.htm');
+    check(preg_match_all('~<h1\b~i', $archive) === 1 && str_contains($archive, '<h1 class="MsoTitle">'),
+        'The archive title must be the only first-level heading.');
+    check(str_contains($archive, '<h2 class="archive-chapter">') && str_contains($archive, '<h3 class="archive-subsection"'),
+        'The archive must retain its chapter and subsection headings.');
     check(is_file('files/current-time.js'), 'Missing external clock script.');
     preg_match_all('~loadScript\("([^"]+)"~', file_get_contents('files/consent-manager.js'), $scripts);
     check(count($scripts[1]) === 3, 'Review changed dynamic script loaders.');
@@ -422,6 +482,36 @@ try {
     $fontLinks = file_get_contents('blocks/links.sk.php');
     check(!str_contains($fontLinks, 'fonts.googleapis.com') && !str_contains($fontLinks, 'fonts.gstatic.com'), 'Google Fonts hosts must be removed from links.sk.php after self-host.');
     check(str_contains($fontLinks, '/css/fonts.css'), 'Expected local /css/fonts.css stylesheet link.');
+    $indexHtml = (string) shell_exec(PHP_BINARY . ' -d display_errors=stderr index.php');
+    check(!preg_match('~<iframe\b[^>]*\s+src="[^"]+\.pdf(?:[?#][^"]*)?"~i', $indexHtml),
+        'The homepage must not fetch embedded PDFs before the user opens a preview.');
+    foreach (['KTx2023.pdf', 'CRRT2023.pdf', 'mel.pdf'] as $pdf) {
+        check(str_contains($indexHtml, 'href="/docs/' . $pdf . '"')
+            && str_contains($indexHtml, 'data-pdf-src="/docs/' . $pdf . '"'),
+            'Keep a direct link and an optional preview for ' . $pdf . '.');
+    }
+    foreach (['/css/fonts.css', '/css/tokens.css', '/pix/clustrmaps-visitor-map.svg'] as $asset) {
+        $version = substr((string) hash_file('sha256', $root . $asset), 0, 10);
+        check(str_contains($indexHtml, $asset . '?v=' . $version), 'index.php must cache-bust ' . $asset . ' with its file hash.');
+    }
+    $legalCssVersion = substr((string) hash_file('sha256', $root . '/files/legal.css'), 0, 10);
+    $privacyScriptVersion = substr((string) hash_file('sha256', $root . '/files/privacy-consent.js'), 0, 10);
+    foreach (['files/privacy.html', 'files/terms.html'] as $legalPage) {
+        $legalHtml = (string) file_get_contents($legalPage);
+        $version = substr((string) hash_file('sha256', $root . '/css/tokens.css'), 0, 10);
+        check(
+            str_contains($legalHtml, '/css/tokens.css?v=' . $version),
+            $legalPage . ' must cache-bust tokens.css with the same hash as the file.'
+        );
+        check(
+            str_contains($legalHtml, '/files/legal.css?v=' . $legalCssVersion),
+            $legalPage . ' must cache-bust legal.css with the same hash as the file.'
+        );
+    }
+    check(
+        str_contains((string) file_get_contents('files/privacy.html'), '/files/privacy-consent.js?v=' . $privacyScriptVersion),
+        'privacy.html must cache-bust privacy-consent.js with the same hash as the file.'
+    );
     $fontCss = file_get_contents('css/fonts.css');
     foreach (['Blinker', 'Blaka', 'Fenix'] as $family) {
         check(str_contains($fontCss, "font-family: '$family'"), "Missing @font-face for $family in css/fonts.css");

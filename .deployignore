@@ -22,3 +22,4 @@ tools
 # docs/nephrogame.gif (176 MB) je od 2026-12-18 mimo Gitu a existuje len na produkcii.
 # Musí ostať tu: post-commit deploy.sh inak vymazanie z Gitu prenesie na server.
 docs/nephrogame.gif
+private/csp-reports/reports.jsonl*

@@ -92,3 +92,34 @@ if (file_put_contents($output, $css) === false) {
 }
 $count = count(array_filter($lines, static fn (string $l): bool => str_starts_with($l, "\t--")));
 echo 'wrote ' . $output . ' (' . $count . " custom properties)\n";
+
+// Static legal pages cannot call nephrosite_asset_url(). Keep their tokens.css
+// query equal to the same 10-character hash the PHP pages emit at request time.
+$version = substr(hash('sha256', $css), 0, 10);
+$legalPages = [
+    dirname(__DIR__) . '/files/privacy.html',
+    dirname(__DIR__) . '/files/terms.html',
+];
+foreach ($legalPages as $htmlPath) {
+    $html = file_get_contents($htmlPath);
+    if ($html === false) {
+        fwrite(STDERR, "cannot read {$htmlPath}\n");
+        exit(1);
+    }
+    $updated = preg_replace(
+        '#href="/css/tokens\.css(?:\?v=[^"]*)?"#',
+        'href="/css/tokens.css?v=' . $version . '"',
+        $html,
+        1,
+        $replacements
+    );
+    if (!is_string($updated) || $replacements !== 1) {
+        fwrite(STDERR, "tokens.css link missing in {$htmlPath}\n");
+        exit(1);
+    }
+    if (file_put_contents($htmlPath, $updated) === false) {
+        fwrite(STDERR, "cannot write {$htmlPath}\n");
+        exit(1);
+    }
+    echo 'cache-bust ' . $htmlPath . ' ?v=' . $version . "\n";
+}

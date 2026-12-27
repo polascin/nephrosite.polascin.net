@@ -1,4 +1,4 @@
-<div style="border: thick solid silver; padding: 2em; background-color: whitesmoke;">
+<div style="border: thick solid #808080; padding: 2em; background-color: whitesmoke;">
 
 	<p>
 		Prednášky v Špecializačnom štúdiu <strong>Ošetrovateľská starostlivosť o dialyzovaného pacienta</strong> v roku 2023
@@ -56,9 +56,14 @@
 <br>
 
 <div>
-	<iframe src="/docs/KTx2023.pdf" title="Transplantácie obličiek (KTx) 2023" class="lectureframe"></iframe>
-	&nbsp;&nbsp;&nbsp;
-	<iframe src="/docs/CRRT2023.pdf" title="Akútne eliminačné metódy (CRRT) 2023" class="lectureframe"></iframe>
+	<details class="pdf-preview" hidden>
+		<summary>Náhľad PDF: KTx 2023</summary>
+		<iframe data-pdf-src="/docs/KTx2023.pdf" title="Transplantácie obličiek (KTx) 2023" class="lectureframe"></iframe>
+	</details>
+	<details class="pdf-preview" hidden>
+		<summary>Náhľad PDF: CRRT 2023</summary>
+		<iframe data-pdf-src="/docs/CRRT2023.pdf" title="Akútne eliminačné metódy (CRRT) 2023" class="lectureframe"></iframe>
+	</details>
 </div>
 
 <div style="text-align: justify; padding: 3em; background-color: white;">
@@ -67,6 +72,6 @@
 	<p class="topic-permalink"><a href="/lipton-tx">Bruce H. Lipton o transplantovaných orgánoch</a></p>
 </div>
 
-<div style="display: inline-table; padding: 2em; background-color: white;">
+<div class="lecture-embed">
 	<?php require "./blocks/regcitra.sk.php"; ?>
 </div>

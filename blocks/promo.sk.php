@@ -1,6 +1,6 @@
-<div style="display: inline-table; color: silver; border-style: solid; border-color: silver; border-width: thin; padding: 1em;">
+<div style="display: inline-table; border-style: solid; border-color: #808080; border-width: thin; padding: 1em;">
 
-<div style="font-style: italic; font-stretch: expanded; color: gray;">Zaujímavé a užitočné webové odkazy</div>
+<div style="font-style: italic; font-stretch: expanded; color: #666666;">Zaujímavé a užitočné webové odkazy</div>
 
 <div class="promosection">Nefrologické spoločnosti, organizácie a asociácie</div>
 

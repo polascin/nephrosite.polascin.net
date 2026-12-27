@@ -47,6 +47,9 @@ AddType text/plain .ofl
     <FilesMatch "\.(woff2|ofl)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
+    # Sedem dní. Odkaz v HTML musí mať ?v= z prvých 10 znakov SHA-256
+    # (nephrosite_asset_url alebo rovnaký reťazec v statickom HTML).
+    # Ručné počítadlo po zmene bajtov nechá prehliadač týždeň na starom súbore.
     <FilesMatch "^(fonts\.css|tokens\.css|legal\.css|privacy-consent\.js|clustrmaps-visitor-map\.svg)$">
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>
@@ -79,11 +82,18 @@ RewriteRule (^|/)\.(?!well-known(/|$))[^/]+ - [F,L]
 
 # Interné include fragmenty sa vkladajú cez PHP include zo súborového systému;
 # priamy prístup cez HTTP nie je nikdy potrebný (obrana do hĺbky).
-RewriteRule ^(?:blocks|segments)/ - [F,L]
+RewriteRule ^(?:blocks|segments)(?:/|$) - [F,L]
 
 # Kanonické čisté URL (loop #10): /privacy, /terms a témy bez .php.
 # Externé 301 len podľa THE_REQUEST (pôvodný client request), inak by interný
 # rewrite na /files/*.html znova spustil 301 a klient by ostal na 301.
+
+# /index.php môže byť aj interný DirectoryIndex pre /. Presmeruj len verejný alias.
+RewriteCond %{THE_REQUEST} \s/+index\.php[\s?]
+RewriteRule ^index\.php$ https://nephrosite.polascin.net/ [R=301,L]
+
+# Koncová lomka patrí iba koreňu, nie kanonickým trasám obsahu.
+RewriteRule ^(privacy|terms|dialyza|nefrologia|purifikacia|transplantacia|usgo|nefamb|lipton-tx)/$ https://nephrosite.polascin.net/$1 [R=301,L]
 
 # .php témy → čistá URL.
 RewriteCond %{THE_REQUEST} \s/+(dialyza|nefrologia|purifikacia|transplantacia|usgo|nefamb|lipton-tx)\.php[\s?] [NC]
@@ -96,8 +106,8 @@ RewriteCond %{THE_REQUEST} \s/+files/(privacy|terms)\.html[\s?] [NC]
 RewriteRule ^files/(privacy|terms)\.html$ /$1 [R=301,L,NE]
 
 # Čisté URL → interné ciele (bez R=). THE_REQUEST guard vyššie bráni slučke.
-RewriteRule ^(privacy|terms)/?$ /files/$1.html [L,NE]
-RewriteRule ^(dialyza|nefrologia|purifikacia|transplantacia|usgo|nefamb|lipton-tx)/?$ /$1.php [L]
+RewriteRule ^(privacy|terms)$ /files/$1.html [L,NE]
+RewriteRule ^(dialyza|nefrologia|purifikacia|transplantacia|usgo|nefamb|lipton-tx)$ /$1.php [L]
 
 # Enforce one canonical HTTPS hostname for stronger SEO canonicalization.
 # Zrušená doména nephro.site (a akýkoľvek iný Host) → 301 na nephrosite.polascin.net.
@@ -105,10 +115,7 @@ RewriteCond %{HTTP_HOST} !^nephrosite\.polascin\.net$ [NC,OR]
 RewriteCond %{HTTP:X-Forwarded-Proto} !=https
 RewriteRule ^ https://nephrosite.polascin.net%{REQUEST_URI} [L,R=301]
 
-SetEnvIf Request_URI "^/blocks/" noindex_path=1
-SetEnvIf Request_URI "^/segments/" noindex_path=1
-SetEnvIf Request_URI "^/ipvrm\.files/" noindex_path=1
-
 <IfModule mod_headers.c>
-	Header set X-Robots-Tag "noindex, nofollow, noarchive" env=noindex_path
+    # Include forbidden responses and match paths even without the final slash.
+    Header always set X-Robots-Tag "noindex, nofollow, noarchive" "expr=%{REQUEST_URI} =~ m#^/(?:blocks|segments|ipvrm[.]files)(?:/|$)#"
 </IfModule>

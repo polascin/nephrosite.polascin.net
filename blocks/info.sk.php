@@ -58,6 +58,8 @@
 			<span class="sr-only"> (PDF, otvorí sa v novom okne)</span>
 		</a>
 	</div>
-	<br>
-	<iframe src="/docs/mel.pdf" class="teal-frame frame-mel" title="Mimotelová eliminačná liečba. &copy; 2009"></iframe>
+	<details class="pdf-preview" hidden>
+		<summary>Náhľad PDF: Mimotelová eliminačná liečba</summary>
+		<iframe data-pdf-src="/docs/mel.pdf" class="teal-frame frame-mel" title="Mimotelová eliminačná liečba. &copy; 2009"></iframe>
+	</details>
 </div>

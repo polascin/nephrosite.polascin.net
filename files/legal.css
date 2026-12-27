@@ -20,6 +20,12 @@ html {
   transition: top 0.2s ease;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .skip-link {
+    transition: none;
+  }
+}
+
 .skip-link:focus {
   top: 0;
   outline: var(--focus-width, 2px) solid var(--legal-heading, #5a0f0f);
@@ -47,6 +53,23 @@ h2 {
 
 a {
   color: var(--legal-link, #7a1f1f);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+a:hover,
+a:focus-visible {
+  color: #4a1010;
+  text-decoration-thickness: 2px;
+}
+
+.skip-link,
+.skip-link:hover,
+.skip-link:focus,
+.skip-link:focus-visible {
+  color: var(--white, #ffffff);
+  text-decoration: none;
 }
 
 .panel {

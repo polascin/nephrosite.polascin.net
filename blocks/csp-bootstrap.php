@@ -68,6 +68,23 @@ function nephrosite_csp_report_only_policy(bool $withNonce = true): string
 }
 
 /**
+ * Public URL of a same-origin file that .htaccess caches for seven days.
+ * The query is the file hash, so a byte change cannot stay in the old response.
+ */
+function nephrosite_asset_url(string $webPath): string
+{
+    if (!str_starts_with($webPath, '/') || str_contains($webPath, '..') || str_contains($webPath, '\\')) {
+        return $webPath;
+    }
+
+    $full = dirname(__DIR__) . $webPath;
+    $hash = is_file($full) ? hash_file('sha256', $full) : false;
+    $version = is_string($hash) ? substr($hash, 0, 10) : 'missing';
+
+    return $webPath . '?v=' . $version;
+}
+
+/**
  * Emit enforced + Report-Only CSP headers once per request (before body output).
  */
 function nephrosite_csp_send_headers(): void
